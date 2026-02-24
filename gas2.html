@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoSwap — Gas Fee Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ════════════════════════════════════════════════
+   VARIABLES & THEME
+════════════════════════════════════════════════ */
+:root {
+  --bg:           #080810;
+  --bg2:          #0e0e1a;
+  --surface:      #12121f;
+  --panel:        #181826;
+  --panel2:       #1e1e2e;
+  --border:       #2a2a40;
+  --border2:      #35355a;
+  --btc:          #f7931a;
+  --btc-d:        #f7931a18;
+  --btc-m:        #f7931a55;
+  --btc-g:        #f7931a90;
+  --eth:          #627eea;
+  --usdt:         #26a17b;
+  --sol:          #9945ff;
+  --text:         #eeeef8;
+  --text2:        #a0a0c0;
+  --text3:        #5a5a7a;
+  --green:        #00e5a0;
+  --green-d:      #00e5a018;
+  --red:          #ff3d6b;
+  --red-d:        #ff3d6b18;
+  --red-g:        #ff3d6b50;
+  --white:        #ffffff;
+  --shadow:       0 8px 32px rgba(0,0,0,0.5);
+  --shadow-sm:    0 2px 8px rgba(0,0,0,0.3);
+  --radius:       16px;
+  --radius-sm:    10px;
+  --radius-xs:    6px;
+  --transition:   0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme="light"] {
+  --bg:           #f0f0fa;
+  --bg2:          #e8e8f5;
+  --surface:      #ffffff;
+  --panel:        #f5f5fc;
+  --panel2:       #ececf8;
+  --border:       #d8d8ee;
+  --border2:      #c0c0dd;
+  --text:         #1a1a2e;
+  --text2:        #4a4a6a;
+  --text3:        #8888aa;
+  --shadow:       0 8px 32px rgba(0,0,0,0.12);
+  --shadow-sm:    0 2px 8px rgba(0,0,0,0.08);
+}
+
+/* ════════════════════════════════════════════════
+   RESET & BASE
+════════════════════════════════════════════════ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Outfit', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ════════════════════════════════════════════════
+   BACKGROUND ATMOSPHERE
+════════════════════════════════════════════════ */
+.bg-orb {
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(80px);
+  z-index: 0;
+}
+.bg-orb-1 {
+  width: 700px; height: 700px;
+  background: radial-gradient(circle, #f7931a0a 0%, transparent 65%);
+  top: -200px; right: -200px;
+  animation: orbFloat 12s ease-in-out infinite;
+}
+.bg-orb-2 {
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, #6644ff08 0%, transparent 65%);
+  bottom: -150px; left: -150px;
+  animation: orbFloat 15s ease-in-out infinite reverse;
+}
+.bg-orb-3 {
+  width: 300px; height: 300px;
+  background: radial-gradient(circle, #00e5a006 0%, transparent 65%);
+  top: 40%; left: 30%;
+  animation: orbFloat 10s ease-in-out infinite 3s;
+}
+@keyframes orbFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%       { transform: translate(20px, -30px) scale(1.05); }
+  66%       { transform: translate(-15px, 20px) scale(0.97); }
+}
+
+/* Noise texture */
+.noise-overlay {
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.6;
+}
+
+/* ════════════════════════════════════════════════
+   LAYOUT
+════════════════════════════════════════════════ */
+.page {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 16px 64px;
+}
+
+.container {
+  width: 100%;
+  max-width: 520px;
+}
+
+/* ════════════════════════════════════════════════
+   HEADER
+════════════════════════════════════════════════ */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 36px;
+  animation: slideDown 0.6s ease both;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-mark {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, var(--btc) 0%, #ff6b00 100%);
+  border-radius: 11px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 0 20px var(--btc-m), 0 4px 12px rgba(0,0,0,0.4);
+  flex-shrink: 0;
+  position: relative;
+}
+.brand-mark::after {
+  content: '';
+  position: absolute; inset: -1px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f7931a80, transparent);
+  z-index: -1;
+}
+.brand-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text2);
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Theme toggle */
+.theme-toggle {
+  width: 38px; height: 38px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  color: var(--text2);
+  transition: var(--transition);
+  transition-property: border-color, background, color, box-shadow;
+}
+.theme-toggle:hover {
+  border-color: var(--btc-m);
+  color: var(--btc);
+  box-shadow: 0 0 12px var(--btc-d);
+}
+
+.title-block {
+  text-align: center;
+  margin-bottom: 28px;
+  animation: slideDown 0.6s ease 0.1s both;
+}
+.title-block h1 {
+  font-size: clamp(24px, 5vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  line-height: 1.1;
+}
+.title-block h1 em {
+  font-style: normal;
+  color: var(--btc);
+}
+.title-block p {
+  margin-top: 7px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--text3);
+  letter-spacing: 0.06em;
+}
+
+/* ════════════════════════════════════════════════
+   CARD BASE
+════════════════════════════════════════════════ */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  position: relative;
+  overflow: hidden;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--btc-m) 50%, transparent 100%);
+  opacity: 0.7;
+}
+
+/* ════════════════════════════════════════════════
+   LIVE TRACKER
+════════════════════════════════════════════════ */
+.tracker-card {
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  animation: slideDown 0.6s ease 0.15s both;
+}
+
+.tracker-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.tracker-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.live-pip {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green), 0 0 16px var(--green);
+  animation: pipBlink 2.2s ease-in-out infinite;
+}
+@keyframes pipBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.8); }
+}
+.tracker-timestamp {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  opacity: 0.7;
+}
+
+/* Coins grid */
+.coins-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.coin-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  cursor: default;
+}
+.coin-tile.btc-tile {
+  border-color: var(--btc-m);
+  box-shadow: 0 0 20px var(--btc-d), inset 0 0 20px var(--btc-d);
+}
+.coin-tile.btc-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--btc-d) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.coin-tile.flash-up   { animation: flashUp 0.7s ease; }
+.coin-tile.flash-down { animation: flashDown 0.7s ease; }
+
+@keyframes flashUp {
+  0%  { box-shadow: 0 0 0 0 transparent; background: var(--surface); }
+  30% { box-shadow: 0 0 20px 4px #00e5a035; background: #00e5a010; }
+  100%{ box-shadow: 0 0 0 0 transparent; background: var(--surface); }
+}
+@keyframes flashDown {
+  0%  { box-shadow: 0 0 0 0 transparent; background: var(--surface); }
+  30% { box-shadow: 0 0 20px 4px #ff3d6b35; background: #ff3d6b10; }
+  100%{ box-shadow: 0 0 0 0 transparent; background: var(--surface); }
+}
+
+.coin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.coin-sym {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+.coin-badge {
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  font-weight: 500;
+  padding: 2px 5px;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+.coin-badge.up   { color: var(--green); background: var(--green-d); }
+.coin-badge.down { color: var(--red);   background: var(--red-d); }
+
+.coin-price {
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+}
+.coin-name {
+  font-size: 9px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-top: 2px;
+}
+
+/* Sparkline canvas */
+.sparkline-wrap {
+  margin-top: 6px;
+  height: 28px;
+}
+canvas.sparkline {
+  width: 100%;
+  height: 28px;
+  display: block;
+}
+
+/* Skeleton shimmer */
+.skel {
+  display: inline-block;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--border) 25%, var(--border2) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite;
+}
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ════════════════════════════════════════════════
+   CONVERTER CARD
+════════════════════════════════════════════════ */
+.converter-card {
+  padding: 22px 20px 20px;
+  animation: slideDown 0.6s ease 0.25s both;
+}
+
+/* Input field */
+.field-wrap {
+  position: relative;
+}
+.field-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.field-label .badge-tag {
+  background: var(--btc-d);
+  color: var(--btc);
+  border: 1px solid var(--btc-m);
+  border-radius: 5px;
+  padding: 1px 7px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+}
+.field-label .badge-tag.tag-crypto {
+  background: #6627ff15;
+  color: #a77bff;
+  border-color: #6627ff40;
+}
+
+.input-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-prefix-icon {
+  position: absolute;
+  left: 15px;
+  font-family: 'DM Mono', monospace;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text3);
+  pointer-events: none;
+  z-index: 2;
+  transition: color var(--transition);
+  user-select: none;
+}
+.input-suffix-label {
+  position: absolute;
+  right: 48px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--text3);
+  pointer-events: none;
+  user-select: none;
+}
+.copy-btn {
+  position: absolute;
+  right: 12px;
+  width: 28px; height: 28px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+  color: var(--text3);
+  transition: var(--transition);
+  transition-property: border-color, color, background, box-shadow;
+  z-index: 2;
+}
+.copy-btn:hover {
+  border-color: var(--btc-m);
+  color: var(--btc);
+  box-shadow: 0 0 10px var(--btc-d);
+}
+.copy-btn.copied {
+  border-color: var(--green);
+  color: var(--green);
+  animation: copyPop 0.3s ease;
+}
+@keyframes copyPop {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+input.main-input {
+  width: 100%;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 15px 80px 15px 42px;
+  font-family: 'DM Mono', monospace;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--text);
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+  -moz-appearance: textfield;
+}
+input.main-input::-webkit-outer-spin-button,
+input.main-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+input.main-input:focus {
+  border-color: var(--btc-m);
+  box-shadow: 0 0 0 3px var(--btc-d), 0 0 20px var(--btc-d);
+  background: var(--bg2);
+}
+.input-shell:focus-within .input-prefix-icon { color: var(--btc); }
+
+/* Error states */
+@keyframes shakeGlow {
+  0%   { transform: translateX(0);    box-shadow: 0 0 0 3px var(--red-g); }
+  14%  { transform: translateX(-8px); box-shadow: 0 0 24px 8px var(--red-g); }
+  28%  { transform: translateX(8px);  box-shadow: 0 0 32px 12px var(--red-g); }
+  42%  { transform: translateX(-7px); box-shadow: 0 0 28px 10px var(--red-g); }
+  57%  { transform: translateX(6px);  box-shadow: 0 0 22px 8px var(--red-g); }
+  71%  { transform: translateX(-4px); box-shadow: 0 0 18px 5px var(--red-g); }
+  85%  { transform: translateX(2px);  box-shadow: 0 0 12px 3px var(--red-g); }
+  100% { transform: translateX(0);    box-shadow: 0 0 8px 3px var(--red-g); }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 8px 3px var(--red-g); }
+  50%       { box-shadow: 0 0 22px 8px var(--red-g); }
+}
+
+input.err-shake {
+  border-color: var(--red) !important;
+  background: var(--red-d) !important;
+  color: #ff8899 !important;
+  animation: shakeGlow 0.65s ease forwards;
+}
+input.err-glow {
+  border-color: var(--red) !important;
+  background: var(--red-d) !important;
+  color: #ff8899 !important;
+  animation: pulseGlow 1.8s ease-in-out infinite;
+}
+
+/* ── SWAP DIVIDER ── */
+.swap-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0;
+}
+.swap-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border2), transparent);
+}
+.swap-btn {
+  width: 42px; height: 42px;
+  background: var(--surface);
+  border: 1.5px solid var(--border2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  color: var(--text3);
+  font-size: 20px;
+  transition: var(--transition);
+  transition-property: border-color, color, background, box-shadow, transform;
+  user-select: none;
+}
+.swap-btn:hover {
+  border-color: var(--btc-m);
+  color: var(--btc);
+  background: var(--panel2);
+  box-shadow: 0 0 16px var(--btc-d);
+}
+.swap-btn:active { transform: scale(0.9); }
+.swap-btn-inner {
+  display: inline-block;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  line-height: 1;
+}
+
+/* Field blocks */
+.field-block { }
+
+/* ════════════════════════════════════════════════
+   FEE PANEL
+════════════════════════════════════════════════ */
+.fee-card {
+  margin-top: 14px;
+  padding: 18px 20px;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  animation: slideDown 0.6s ease 0.35s both;
+}
+.fee-card.state-active {
+  border-color: var(--btc-m);
+  box-shadow: 0 0 24px var(--btc-d);
+}
+.fee-card.state-warn {
+  border-color: var(--red);
+  animation: feeWarnPulse 1.6s ease-in-out infinite, slideDown 0.6s ease 0.35s both;
+}
+@keyframes feeWarnPulse {
+  0%, 100% { box-shadow: 0 0 18px var(--red-g); }
+  50%       { box-shadow: 0 0 38px #ff3d6b80; }
+}
+
+.fee-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.fee-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+.fee-tier-tag {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: var(--transition);
+}
+.fee-tier-tag.tier-empty  { color: var(--text3); background: var(--surface); border: 1px solid var(--border); }
+.fee-tier-tag.tier-flat   { color: var(--green); background: var(--green-d); border: 1px solid #00e5a030; }
+.fee-tier-tag.tier-pct    { color: var(--btc); background: var(--btc-d); border: 1px solid var(--btc-m); }
+.fee-tier-tag.tier-warn   { color: var(--red); background: var(--red-d); border: 1px solid #ff3d6b40; }
+
+.fee-rows { display: flex; flex-direction: column; gap: 0; }
+
+.fee-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  transition: opacity 0.3s;
+}
+.fee-row:last-child { border-bottom: none; padding-bottom: 0; }
+.fee-row.separator-above { border-top: 1px solid var(--border2); margin-top: 4px; padding-top: 12px; }
+
+.fee-key {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.fee-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text2);
+  transition: color 0.3s, opacity 0.3s;
+  text-align: right;
+}
+.fee-val.v-btc  { color: var(--btc); }
+.fee-val.v-warn { color: var(--red); }
+.fee-val.v-red  { color: var(--red); }
+.fee-val.v-muted { color: var(--text3); }
+
+/* ════════════════════════════════════════════════
+   WARNING MESSAGE
+════════════════════════════════════════════════ */
+.warn-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: var(--red-d);
+  border: 1px solid #ff3d6b40;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  max-height: 0;
+  padding: 0 14px;
+  opacity: 0;
+  transition: max-height 0.35s ease, opacity 0.3s, padding 0.3s;
+}
+.warn-bar.visible {
+  max-height: 60px;
+  opacity: 1;
+  padding: 10px 14px;
+}
+.warn-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+  animation: warnPulse 1.4s ease-in-out infinite;
+}
+@keyframes warnPulse {
+  0%, 100% { transform: scale(1); }
+  50%       { transform: scale(1.2); }
+}
+.warn-text {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--red);
+  letter-spacing: 0.03em;
+}
+
+/* ════════════════════════════════════════════════
+   FOOTER NOTE
+════════════════════════════════════════════════ */
+.footnote {
+  margin-top: 20px;
+  text-align: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  opacity: 0.5;
+  letter-spacing: 0.06em;
+  animation: slideDown 0.6s ease 0.5s both;
+}
+
+/* ════════════════════════════════════════════════
+   RESPONSIVE
+════════════════════════════════════════════════ */
+@media (max-width: 480px) {
+  .page { padding: 20px 12px 48px; }
+  .coins-grid { grid-template-columns: 1fr 1fr; }
+  .coin-tile.btc-tile { grid-column: span 2; }
+  .sparkline-wrap { display: none; }
+  input.main-input { font-size: 18px; }
+  .title-block h1 { font-size: 26px; }
+}
+
+@media (max-width: 320px) {
+  .coins-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Background layers -->
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+<div class="bg-orb bg-orb-3"></div>
+<div class="noise-overlay"></div>
+
+<div class="page">
+<div class="container">
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark">₿</div>
+      <span class="brand-name">CryptoSwap</span>
+    </div>
+    <div class="header-controls">
+      <button class="theme-toggle" id="themeToggle" title="Toggle theme" aria-label="Toggle light/dark mode">🌙</button>
+    </div>
+  </header>
+
+  <!-- ── TITLE ── -->
+  <div class="title-block">
+    <h1>Gas Fee <em>Converter</em></h1>
+    <p>Live prices · Dynamic fee brackets</p>
+  </div>
+
+  <!-- ── LIVE TRACKER ── -->
+  <div class="card tracker-card">
+    <div class="tracker-meta">
+      <div class="tracker-label">
+        <span class="live-pip"></span>
+        Market Prices
+      </div>
+      <div class="tracker-timestamp" id="tsDisplay">Connecting…</div>
+    </div>
+    <div class="coins-grid" id="coinsGrid">
+      <!-- Skeleton tiles -->
+      <div class="coin-tile btc-tile">
+        <div class="coin-header"><span class="coin-sym" style="color:var(--btc)">BTC</span></div>
+        <div class="coin-price"><span class="skel" style="width:80px;height:13px"> </span></div>
+        <div class="coin-name">Bitcoin</div>
+        <div class="sparkline-wrap"><canvas class="sparkline" id="sparkBTC"></canvas></div>
+      </div>
+      <div class="coin-tile">
+        <div class="coin-header"><span class="coin-sym" style="color:var(--eth)">ETH</span></div>
+        <div class="coin-price"><span class="skel" style="width:70px;height:13px"> </span></div>
+        <div class="coin-name">Ethereum</div>
+      </div>
+      <div class="coin-tile">
+        <div class="coin-header"><span class="coin-sym" style="color:var(--usdt)">USDT</span></div>
+        <div class="coin-price"><span class="skel" style="width:55px;height:13px"> </span></div>
+        <div class="coin-name">Tether</div>
+      </div>
+      <div class="coin-tile">
+        <div class="coin-header"><span class="coin-sym" style="color:var(--sol)">SOL</span></div>
+        <div class="coin-price"><span class="skel" style="width:65px;height:13px"> </span></div>
+        <div class="coin-name">Solana</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CONVERTER ── -->
+  <div class="card converter-card">
+
+    <!-- Fields container (DOM order swaps on button click) -->
+    <div id="fieldsWrap">
+
+      <!-- USD Block -->
+      <div id="usdBlock">
+        <div class="field-label">
+          <span>USD Amount</span>
+          <span class="badge-tag">FIAT</span>
+        </div>
+        <div class="input-shell">
+          <span class="input-prefix-icon" id="usdPrefix">$</span>
+          <input class="main-input" type="number" id="usdInput" placeholder="0.00" min="0" step="any" autocomplete="off">
+          <span class="input-suffix-label">USD</span>
+          <button class="copy-btn" id="copyUSD" title="Copy value" aria-label="Copy USD value">⎘</button>
+        </div>
+      </div>
+
+      <!-- Swap row -->
+      <div class="swap-row" id="swapRow">
+        <div class="swap-line"></div>
+        <button class="swap-btn" id="swapBtn" title="Swap fields" aria-label="Swap USD and BTC fields">
+          <span class="swap-btn-inner" id="swapIcon">⇅</span>
+        </button>
+        <div class="swap-line"></div>
+      </div>
+
+      <!-- BTC Block -->
+      <div id="btcBlock">
+        <div class="field-label">
+          <span>BTC Amount</span>
+          <span class="badge-tag tag-crypto">CRYPTO</span>
+        </div>
+        <div class="input-shell">
+          <span class="input-prefix-icon" style="color:var(--btc)">₿</span>
+          <input class="main-input" type="number" id="btcInput" placeholder="0.00000000" min="0" step="any" autocomplete="off">
+          <span class="input-suffix-label">BTC</span>
+          <button class="copy-btn" id="copyBTC" title="Copy value" aria-label="Copy BTC value">⎘</button>
+        </div>
+      </div>
+
+    </div><!-- /fieldsWrap -->
+
+    <!-- Warn bar -->
+    <div class="warn-bar" id="warnBar">
+      <span class="warn-icon">⚠️</span>
+      <span class="warn-text">Amount is below the $10 minimum network fee — transaction cannot proceed.</span>
+    </div>
+
+  </div><!-- /converter-card -->
+
+  <!-- ── FEE PANEL ── -->
+  <div class="card fee-card" id="feeCard">
+    <div class="fee-header">
+      <span class="fee-title">Transaction Breakdown</span>
+      <span class="fee-tier-tag tier-empty" id="feeTierTag">No Amount</span>
+    </div>
+    <div class="fee-rows">
+      <div class="fee-row">
+        <span class="fee-key">Network Fee</span>
+        <span class="fee-val" id="fvNetFee">$0.00</span>
+      </div>
+      <div class="fee-row">
+        <span class="fee-key">You Send (USD)</span>
+        <span class="fee-val v-muted" id="fvSend">—</span>
+      </div>
+      <div class="fee-row">
+        <span class="fee-key">BTC Before Fee</span>
+        <span class="fee-val v-muted" id="fvBtcBefore">—</span>
+      </div>
+      <div class="fee-row">
+        <span class="fee-key">Fee Deducted</span>
+        <span class="fee-val v-red" id="fvFeeDeducted">—</span>
+      </div>
+      <div class="fee-row separator-above">
+        <span class="fee-key">You Receive (BTC)</span>
+        <span class="fee-val v-btc" id="fvReceive">—</span>
+      </div>
+    </div>
+  </div>
+
+  <p class="footnote">Prices via CoinGecko · Updates every 30s · Not financial advice</p>
+
+</div><!-- /container -->
+</div><!-- /page -->
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let BTC_PRICE    = 0;
+let prevPrices   = {};
+let isSwapped    = false;
+let swapDeg      = 0;
+let inWarn       = false;
+let shakeTimer   = null;
+let btcHistory   = [];   // last N prices for sparkline
+
+// ═══════════════════════════════════════════════════════════
+//  ELEMENT REFS
+// ═══════════════════════════════════════════════════════════
+const $  = id => document.getElementById(id);
+const usdInput    = $('usdInput');
+const btcInput    = $('btcInput');
+const swapBtn     = $('swapBtn');
+const swapIcon    = $('swapIcon');
+const usdBlock    = $('usdBlock');
+const btcBlock    = $('btcBlock');
+const swapRow     = $('swapRow');
+const fieldsWrap  = $('fieldsWrap');
+const warnBar     = $('warnBar');
+const feeCard     = $('feeCard');
+const feeTierTag  = $('feeTierTag');
+const coinsGrid   = $('coinsGrid');
+const tsDisplay   = $('tsDisplay');
+const copyUSD     = $('copyUSD');
+const copyBTC     = $('copyBTC');
+const themeToggle = $('themeToggle');
+const fvNetFee    = $('fvNetFee');
+const fvSend      = $('fvSend');
+const fvBtcBefore = $('fvBtcBefore');
+const fvFeeDeducted = $('fvFeeDeducted');
+const fvReceive   = $('fvReceive');
+const sparkCanvas = $('sparkBTC');
+
+// ═══════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════
+function getFee(usd) {
+  if (usd <= 0)   return 0;
+  if (usd < 1000) return 10;
+  return usd * 0.02;
+}
+
+function fmt(n, d = 2) {
+  return parseFloat(n).toFixed(d);
+}
+
+function fmtUSD(n) {
+  if (n === 0) return '$0.00';
+  return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtPriceDisplay(n) {
+  if (n >= 1000) return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  if (n >= 1)    return '$' + Number(n).toFixed(2);
+  return '$' + Number(n).toFixed(4);
+}
+
+function fmtChange(c) {
+  const sign = c >= 0 ? '+' : '';
+  return sign + c.toFixed(2) + '%';
+}
+
+function ts() {
+  const d = new Date();
+  return [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map(v => String(v).padStart(2, '0')).join(':');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  THEME TOGGLE
+// ═══════════════════════════════════════════════════════════
+let isDark = true;
+themeToggle.addEventListener('click', () => {
+  isDark = !isDark;
+  document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  themeToggle.textContent = isDark ? '🌙' : '☀️';
+});
+
+// ═══════════════════════════════════════════════════════════
+//  COPY BUTTONS
+// ═══════════════════════════════════════════════════════════
+function copyVal(btn, val) {
+  if (!val || val === '') return;
+  navigator.clipboard.writeText(val).then(() => {
+    btn.textContent = '✓';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '⎘';
+      btn.classList.remove('copied');
+    }, 1500);
+  }).catch(() => {});
+}
+copyUSD.addEventListener('click', () => copyVal(copyUSD, usdInput.value));
+copyBTC.addEventListener('click', () => copyVal(copyBTC, btcInput.value));
+
+// ═══════════════════════════════════════════════════════════
+//  ERROR STATES
+// ═══════════════════════════════════════════════════════════
+function triggerShake() {
+  if (shakeTimer) clearTimeout(shakeTimer);
+  usdInput.classList.remove('err-shake', 'err-glow');
+  void usdInput.offsetWidth;
+  usdInput.classList.add('err-shake');
+  shakeTimer = setTimeout(() => {
+    usdInput.classList.remove('err-shake');
+    usdInput.classList.add('err-glow');
+  }, 680);
+}
+function clearErr() {
+  if (shakeTimer) { clearTimeout(shakeTimer); shakeTimer = null; }
+  usdInput.classList.remove('err-shake', 'err-glow');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UPDATE UI
+// ═══════════════════════════════════════════════════════════
+function updateUI(usdVal) {
+  const empty   = usdVal <= 0;
+  const low     = !empty && usdVal < 10;
+  const pct     = usdVal >= 1000;
+  const fee     = getFee(usdVal);
+  const priceRef = BTC_PRICE || 50000;
+
+  // Fee values
+  fvNetFee.textContent = fmtUSD(fee);
+  fvNetFee.className   = 'fee-val' + (low ? ' v-warn' : '');
+
+  if (!empty) {
+    const btcGross = usdVal / priceRef;
+    const netUSD   = Math.max(0, usdVal - fee);
+    const btcNet   = netUSD / priceRef;
+    fvSend.textContent        = fmtUSD(usdVal);
+    fvBtcBefore.textContent   = '₿' + fmt(btcGross, 8);
+    fvFeeDeducted.textContent = '-' + fmtUSD(fee);
+    fvReceive.textContent     = '₿' + fmt(btcNet, 8);
+    fvSend.className          = 'fee-val';
+    fvBtcBefore.className     = 'fee-val';
+    fvFeeDeducted.className   = 'fee-val v-red';
+    fvReceive.className       = 'fee-val v-btc';
+  } else {
+    ['fvSend','fvBtcBefore','fvFeeDeducted','fvReceive'].forEach(id => {
+      $(id).textContent = '—';
+    });
+    fvSend.className        = 'fee-val v-muted';
+    fvBtcBefore.className   = 'fee-val v-muted';
+    fvFeeDeducted.className = 'fee-val v-muted';
+    fvReceive.className     = 'fee-val v-btc';
+  }
+
+  // Fee tier tag
+  if (empty) {
+    feeTierTag.textContent = 'No Amount';
+    feeTierTag.className   = 'fee-tier-tag tier-empty';
+  } else if (low) {
+    feeTierTag.textContent = 'Below Min';
+    feeTierTag.className   = 'fee-tier-tag tier-warn';
+  } else if (pct) {
+    feeTierTag.textContent = '2% Dynamic';
+    feeTierTag.className   = 'fee-tier-tag tier-pct';
+  } else {
+    feeTierTag.textContent = 'Flat $10';
+    feeTierTag.className   = 'fee-tier-tag tier-flat';
+  }
+
+  // Fee card glow
+  feeCard.className = 'card fee-card' + (low ? ' state-warn' : !empty ? ' state-active' : '');
+
+  // Warning bar
+  warnBar.classList.toggle('visible', low);
+
+  // Shake/glow on USD input
+  if (low) {
+    if (!inWarn) triggerShake();
+  } else {
+    clearErr();
+  }
+  inWarn = low;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INPUT LISTENERS
+// ═══════════════════════════════════════════════════════════
+usdInput.addEventListener('input', () => {
+  const val = parseFloat(usdInput.value) || 0;
+  const ref  = BTC_PRICE || 50000;
+  btcInput.value = val > 0 ? fmt(val / ref, 8) : '';
+  updateUI(val);
+});
+
+btcInput.addEventListener('input', () => {
+  const val = parseFloat(btcInput.value) || 0;
+  const ref  = BTC_PRICE || 50000;
+  const usd  = val * ref;
+  usdInput.value = val > 0 ? fmt(usd, 2) : '';
+  updateUI(usd);
+});
+
+// ═══════════════════════════════════════════════════════════
+//  SWAP BUTTON
+// ═══════════════════════════════════════════════════════════
+swapBtn.addEventListener('click', () => {
+  isSwapped = !isSwapped;
+
+  // Rotate icon
+  swapDeg += 180;
+  swapIcon.style.transform = `rotate(${swapDeg}deg)`;
+
+  const top = isSwapped ? btcBlock : usdBlock;
+  const bot = isSwapped ? usdBlock : btcBlock;
+
+  // Slide out
+  [usdBlock, btcBlock].forEach(el => {
+    el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+    el.style.opacity = '0';
+  });
+  usdBlock.style.transform = isSwapped ? 'translateY(12px)' : 'translateY(-12px)';
+  btcBlock.style.transform = isSwapped ? 'translateY(-12px)' : 'translateY(12px)';
+
+  setTimeout(() => {
+    // Reorder
+    fieldsWrap.innerHTML = '';
+    fieldsWrap.appendChild(top);
+    fieldsWrap.appendChild(swapRow);
+    fieldsWrap.appendChild(bot);
+
+    // Reset positions, animate in
+    [top, bot].forEach(el => {
+      el.style.transform  = 'translateY(0)';
+      el.style.opacity    = '0';
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      [top, bot].forEach(el => {
+        el.style.transition = 'opacity 0.3s ease, transform 0.35s cubic-bezier(0.34,1.2,0.64,1)';
+        el.style.opacity    = '1';
+        el.style.transform  = 'translateY(0)';
+      });
+    }));
+  }, 210);
+
+  updateUI(parseFloat(usdInput.value) || 0);
+});
+
+// ═══════════════════════════════════════════════════════════
+//  SPARKLINE RENDERER
+// ═══════════════════════════════════════════════════════════
+function drawSparkline(canvas, data, color) {
+  if (!canvas || !data || data.length < 2) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W   = canvas.offsetWidth  || 100;
+  const H   = canvas.offsetHeight || 28;
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min || 1;
+  const pad = 3;
+
+  const pts = data.map((v, i) => ({
+    x: pad + (i / (data.length - 1)) * (W - pad * 2),
+    y: pad + (1 - (v - min) / range) * (H - pad * 2)
+  }));
+
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, color + '50');
+  grad.addColorStop(1, color + '00');
+
+  ctx.beginPath();
+  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = 1.5;
+  ctx.lineJoin    = 'round';
+  ctx.lineCap     = 'round';
+  ctx.stroke();
+
+  ctx.lineTo(pts[pts.length - 1].x, H);
+  ctx.lineTo(pts[0].x, H);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  COIN TRACKER RENDER
+// ═══════════════════════════════════════════════════════════
+const COINS = [
+  { id: 'bitcoin',  sym: 'BTC',  name: 'Bitcoin',  color: 'var(--btc)',  hex: '#f7931a', primary: true  },
+  { id: 'ethereum', sym: 'ETH',  name: 'Ethereum', color: 'var(--eth)',  hex: '#627eea', primary: false },
+  { id: 'tether',   sym: 'USDT', name: 'Tether',   color: 'var(--usdt)', hex: '#26a17b', primary: false },
+  { id: 'solana',   sym: 'SOL',  name: 'Solana',   color: 'var(--sol)',  hex: '#9945ff', primary: false },
+];
+
+function renderCoins(data) {
+  coinsGrid.innerHTML = '';
+
+  COINS.forEach(cfg => {
+    const d = data[cfg.id];
+    if (!d) return;
+
+    const price  = d.usd;
+    const change = d.usd_24h_change || 0;
+    const isUp   = change >= 0;
+    const prev   = prevPrices[cfg.id];
+    const flash  = prev != null ? (price > prev ? 'flash-up' : price < prev ? 'flash-down' : '') : '';
+
+    if (cfg.primary) {
+      BTC_PRICE = price;
+      btcHistory.push(price);
+      if (btcHistory.length > 30) btcHistory.shift();
+    }
+
+    const tile = document.createElement('div');
+    tile.className = 'coin-tile' + (cfg.primary ? ' btc-tile' : '') + (flash ? ' ' + flash : '');
+
+    tile.innerHTML = `
+      <div class="coin-header">
+        <span class="coin-sym" style="color:${cfg.color}">${cfg.sym}</span>
+        <span class="coin-badge ${isUp ? 'up' : 'down'}">${fmtChange(change)}</span>
+      </div>
+      <div class="coin-price">${fmtPriceDisplay(price)}</div>
+      <div class="coin-name">${cfg.name}</div>
+      ${cfg.primary ? '<div class="sparkline-wrap"><canvas class="sparkline" id="sparkBTC"></canvas></div>' : ''}
+    `;
+    coinsGrid.appendChild(tile);
+
+    if (cfg.primary) {
+      requestAnimationFrame(() => {
+        const c = document.getElementById('sparkBTC');
+        if (c) drawSparkline(c, btcHistory, '#f7931a');
+      });
+    }
+
+    prevPrices[cfg.id] = price;
+  });
+
+  // Recalculate converter
+  const usd = parseFloat(usdInput.value) || 0;
+  if (usd > 0) btcInput.value = fmt(usd / BTC_PRICE, 8);
+  else {
+    const btc = parseFloat(btcInput.value) || 0;
+    if (btc > 0) usdInput.value = fmt(btc * BTC_PRICE, 2);
+  }
+  updateUI(parseFloat(usdInput.value) || 0);
+  tsDisplay.textContent = `Updated ${ts()}`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  FETCH PRICES
+// ═══════════════════════════════════════════════════════════
+async function fetchPrices() {
+  const ids = COINS.map(c => c.id).join(',');
+  try {
+    const res  = await fetch(
+      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) throw new Error('API error: ' + res.status);
+    const data = await res.json();
+    renderCoins(data);
+  } catch (err) {
+    tsDisplay.textContent = 'Retrying…';
+    // Retry in 10s on failure
+    setTimeout(fetchPrices, 10000);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+updateUI(0);
+fetchPrices();
+setInterval(fetchPrices, 30000);
+</script>
+</body>
+</html>
